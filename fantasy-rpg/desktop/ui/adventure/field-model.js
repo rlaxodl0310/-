@@ -8,6 +8,6 @@ const text=(place?.note||'')+(place?.name||'');const biome=/동굴|지하|광산
 const research=Catalog.researchStatus(s,q.species);
 const briefing=!done&&!finished&&!failed?research?.clue:null;
 const researchHint=briefing?{site:briefing.site,timing:briefing.timing,approach:briefing.approach,
- evidence:research.record.clueDiscovery?.evidence||null}:null;
-return{researchHint,stale,actions:Tracking.options(s,id),clues:Tracking.clues(s,id),encounter:Tracking.encounter(q),tracking:q.tracking||null,q,place,destination,issuer,monster:m,at,stage,label,biome,battle,loot,done,finished,failed,playing,remaining:Math.max(0,q.deadline-s.minutes),steps:[['수락',q.status!=='open'],['현장',!!q.fieldNote||q.progress>0||!!battle||(q.tracking?.observations||0)>0],['토벌',done],['회수',q.proofs.length>0&&q.proofs.every(id=>s.adventure.ground.find(l=>l.id===id)?.claimed)],['정산',finished]]};}
+ evidence:research.record.clueDiscovery?.evidence||null, reward:research.record.submitted.rewardPaid??null}:null;
+return{openingHint:Tracking.briefing(s,q),researchHint,stale,actions:Tracking.options(s,id),clues:Tracking.clues(s,id),encounter:Tracking.encounter(q),tracking:q.tracking||null,q,place,destination,issuer,monster:m,at,stage,label,biome,battle,loot,done,finished,failed,playing,remaining:Math.max(0,q.deadline-s.minutes),steps:[['수락',q.status!=='open'],['현장',!!q.fieldNote||q.progress>0||!!battle||(q.tracking?.observations||0)>0],['토벌',done],['회수',q.proofs.length>0&&q.proofs.every(id=>s.adventure.ground.find(l=>l.id===id)?.claimed)],['정산',finished]]};}
 return{view};});

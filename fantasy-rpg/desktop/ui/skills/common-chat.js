@@ -5,9 +5,10 @@
       require("./common.js"),
       require("../combat/rules.js"),
       require("../escort/model.js"),
+      require("../adventure/tracking.js"),
     );
-  else r.CommonChat = f(r.RealTimeBattle, r.CommonSkills, r.CombatRules, r.CaravanEscort);
-})(globalThis, (Battle, C, Rules, Escort) => {
+  else r.CommonChat = f(r.RealTimeBattle, r.CommonSkills, r.CombatRules, r.CaravanEscort, r.HuntTracking);
+})(globalThis, (Battle, C, Rules, Escort, Tracking) => {
   "use strict";
   const clone = (v) => JSON.parse(JSON.stringify(v)),
     distPoint = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -169,7 +170,9 @@
     if (!escaped && b.living("enemy").length && p.hp > 0) {
       const actor =
         b.living("enemy")[((c.round || 0) + 1) % b.living("enemy").length];
-      if (tactical.delayEnemy) note += " · 적이 우회로를 찾는다.";
+      const openingResult = !skill&&Tracking?.openingResponse(c,basicIntent);
+      if (openingResult) note += " · " + openingResult;
+      else if (tactical.delayEnemy) note += " · 적이 우회로를 찾는다.";
       else if (b.hasStatus(actor, "root") || b.hasStatus(actor, "airborne"))
         note += " · 구속된 적이 움직임을 되찾으려 한다.";
       else if (c.distance > 1 && !["draven", "noxvern"].includes(actor.kind)) {

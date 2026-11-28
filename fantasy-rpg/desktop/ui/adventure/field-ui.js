@@ -1,7 +1,7 @@
 (function(r){
 'use strict';
 function crop(parent,frame,label,cls){if(!frame)return;const box=document.createElement('div'),img=document.createElement('img');box.className=cls;box.style.aspectRatio=frame.w+'/'+frame.h;img.src=frame.src;img.alt=label;img.style.cssText=`width:${frame.imageWidth/frame.w*100}%;height:${frame.imageHeight/frame.h*100}%;left:${-frame.x/frame.w*100}%;top:${-frame.y/frame.h*100}%`;box.append(img);parent.append(box);return box;}
-function open(initial,questId,onAction,{onTravel=()=>{},onCombat=()=>{},onRewards=()=>{},onPassage=()=>{}}={}){
+function open(initial,questId,onAction,{onTravel=()=>{},onCombat=()=>{},onRewards=()=>{},onPassage=()=>{},onPreparation=()=>{}}={}){
 let state=initial,busy=false,revision=0,selectedLootId=null;const dialog=document.createElement('dialog');dialog.className='hunt-field';dialog.setAttribute('aria-label','의뢰 현장');document.body.append(dialog);dialog.addEventListener('close',()=>{revision++;dialog.remove();},{once:true});
 function draw(feedback=''){
  const v=HuntField.view(state,questId),af=HuntAftermath.view(state,questId);dialog.replaceChildren();if(!v){dialog.close();return;}
@@ -26,12 +26,16 @@ function draw(feedback=''){
  if(v.encounter&&v.at&&v.tracking?.phase==='sighted')n('p',(v.stale?'마지막 관찰 · 현재 위치와 수 미확인 · ':'확인 개체 ')+(v.encounter.count===null?'수 미확인':v.encounter.count+'마리')+' · 관찰 거리 '+(v.encounter.distance??'미확인')+'칸 · '+(v.encounter.side==='side'?'측면 방향 확보':'정면 접근 방향'),report);if(v.tracking?.lastIntent)n('p','입력: '+v.tracking.lastIntent.input+' · '+(v.tracking.lastIntent.source==='ai'?'탱탱 ↔ ChatGPT':'탱탱 · 로컬 행동 판단'),report);
  if(v.tracking&&v.at){if(feedback!==v.tracking.lastEvent.text)n('p',v.tracking.lastEvent.text,report);n('small',(v.tracking.source==='ai'?'탱탱 ↔ ChatGPT':'탱탱 ·로컬 판단')+' · 관찰 '+v.tracking.observations+'/2 · 흔적 파악 '+v.tracking.confidence+'/100 · 상대 경계 '+v.tracking.attention+'/100',report);}
  n('p','토벌 '+Math.min(v.q.progress,v.q.target)+'/'+v.q.target+' · 목적지 '+(v.destination?.name||v.q.destination)+' · 접수소 '+(v.issuer?.name||v.q.issuerLocation),report);
+ if(v.openingHint)n('p','첫 교전 대응 · '+v.openingHint,report);
+ if(!v.playing&&(v.battle?.tracking?.openingResult||v.tracking?.openingResult))
+  n('p','교전 결과 · '+(v.battle?.tracking?.openingResult||v.tracking.openingResult),report);
  const notes=n('details','',report);n('summary','의뢰서와 현장 기록',notes);n('p',v.q.description||'',notes);if(v.q.fieldNote){n('p','현장 확인 · '+v.q.fieldNote.at+'분 · '+(v.q.fieldNote.terrain||'등록된 세부 지형 없음'),notes);n('small','출몰 보고를 대조한 기록입니다. 적의 정확한 위치·수·약점이 확인된 것은 아닙니다.',notes);}
  if(v.researchHint&&!v.playing){
   const hint=n('details','',report);
   n('summary','토벌 준비 · 협회 조사 기록',hint);
   n('p',v.researchHint.site+' · '+v.researchHint.timing,hint);
   n('p',v.researchHint.approach,hint);
+  if(v.researchHint.reward!==null)n('p','협회 조사 보수 지급 기록 · '+GameEconomy.format(v.researchHint.reward),hint);
   if(v.researchHint.evidence)n('p','이전 관찰 · '+v.researchHint.evidence,hint);
  }
  const controls=n('div','',report);controls.className='hunt-controls';
@@ -40,13 +44,21 @@ function draw(feedback=''){
  if(v.stage==='contract')button('의뢰 수락',{type:'accept',questId},locked||state.location!==v.q.issuerLocation);
  if(v.at&&!v.playing&&!v.done&&!v.failed&&v.q.status==='accepted'){
   const t=v.tracking,stale=v.stale;
-  if(!t||['withdrawn','aftermath'].includes(t.phase)||stale)button(t?.phase==='aftermath'?'남은 목표 계속 추적 ·5분':stale?'오래된 흔적 다시 확인 ·5분':'새 추적 상황 확인 ·5분',{type:'track',questId},locked);
-  else if(['trail','sighted'].includes(t.phase)){
+  if(!t||['withdrawn','aftermath'].includes(t.phase)||stale){
+   const minutes=HuntTracking.policy.searchMinutes+HuntTracking.policy.approachMinutes;
+   button('바로 교전 · '+minutes+'분',{type:'trackStep',questId,decision:'direct'},locked||v.remaining<minutes);
+   button(t?.phase==='aftermath'?'남은 목표 계속 추적 ·5분':stale?'오래된 흔적 다시 확인 ·5분':'새 추적 상황 확인 ·5분',{type:'track',questId},locked);
+  }else if(['trail','sighted'].includes(t.phase)){
    for(const {decision,label,minutes,effort} of v.actions){
     const control=button(label+' · '+minutes+'분'+(effort?' / 활동 피로+'+effort:''),{type:'trackStep',questId,decision},locked);
     if(decision==='observe')control.dataset.huntObserve='true';
    }
   }
+ }
+ if(v.q.status==='accepted'&&!v.playing&&!v.done&&!v.failed){
+  const prep=n('button','동료·장비 조정',controls);
+  prep.disabled=busy||locked;
+  prep.onclick=()=>{dialog.close();onPreparation(questId);};
  }
  if(v.at&&!v.playing&&['trail','sighted'].includes(v.tracking?.phase)){const form=n('form','',report);form.className='hunt-intent';const label=n('label','행동을 직접 입력',form),input=n('input','',label);input.maxLength=300;input.placeholder='예: 엄폐물을 따라 옆으로 우회한다';input.disabled=busy||locked;const send=n('button','행동 판단·실행',form);send.type='submit';send.disabled=busy||locked;form.onsubmit=e=>{e.preventDefault();if(!input.value.trim()||busy)return;const action={type:'trackIntent',questId,text:input.value.trim()};const runner=button('처리 중',action);runner.hidden=true;runner.click();};n('small','관찰·접근·우회·철수 중 한 행동만 실행합니다. 질문·복합 지시·모호한 입력은 실행하지 않고 재입력을 안내합니다.',form);}
  if(v.at&&!v.done&&!v.playing&&!v.finished&&v.q.status==='accepted'&&state.location!==v.q.issuerLocation){const back=n('button','귀환 이동 화면 열기',controls);back.disabled=busy||locked;back.onclick=()=>{dialog.close();onTravel(Adventure.travelText(v.q.issuerLocation));};}

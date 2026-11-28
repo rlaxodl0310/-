@@ -4,9 +4,10 @@
       require("../battle/roster.js"),
       require("../combat/rules.js"),
       require("../escort/model.js"),
+      require("../adventure/tracking.js"),
     );
-  else r.NarrativeCombat = f(r.CombatRoster, r.CombatRules, r.CaravanEscort);
-})(globalThis, (Roster, Rules, Escort) => {
+  else r.NarrativeCombat = f(r.CombatRoster, r.CombatRules, r.CaravanEscort, r.HuntTracking);
+})(globalThis, (Roster, Rules, Escort, Tracking) => {
   "use strict";
   const clone = (x) => JSON.parse(JSON.stringify(x));
   function createCombat(monsters, mode, reason) {
@@ -76,6 +77,7 @@
         combat.enemies.find((e) => e.id === target && e.hp > 0) || alive()[0];
     if (!enemy) throw Error("유효한 적이 없습니다.");
     if (player.hp <= 0) throw Error("전투 불능입니다.");
+    const openingResult = (Tracking||globalThis.HuntTracking)?.openingResponse(combat,intent);
     combat.round++;
     function hit(
       source,
@@ -231,7 +233,9 @@
     if (combat.status === "playing") {
       const actor = alive()[combat.round % alive().length],
         ranged = ["draven", "noxvern"].includes(actor.kind);
-      if (tactical.delayEnemy) {
+      if (openingResult) {
+        resolution.enemyResponse = openingResult;
+      } else if (tactical.delayEnemy) {
         resolution.enemyResponse =
           "접근로가 물건에 막히자 적이 옆으로 돌아갈 길을 찾는다.";
         combat.lastObstacleRound = combat.round;

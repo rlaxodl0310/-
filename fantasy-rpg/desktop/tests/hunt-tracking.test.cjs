@@ -88,3 +88,26 @@ test('opening consumes approach direction, performed scouting and survivor memor
  a.equal(resumed.combat.id,flank.combat.id);
  a.equal(resumed.combat.tracking.opening.attention,retracked.attention+15);
 });
+
+test('direct and researched routes differ, and reading the first cue prevents one enemy response',()=>{
+ const {s,id}=started();
+ const direct=step(s,id,'direct');
+ const observed=step(s,id,'observe');
+ const prepared=step(observed,id,'approach');
+ a.equal(prepared.minutes-direct.minutes,T.policy.observeMinutes);
+ a.equal(direct.combat.distance,1);
+ a.equal(direct.combat.tracking.opening.informed,false);
+ a.equal(prepared.combat.tracking.opening.informed,true);
+ a.equal(T.openingCue(prepared.combat).response,'defend');
+ const attack=C.resolveCombat(direct.combat,direct.player,'observe');
+ a.ok(attack.resolution.formulaEvents.length>0);
+ const defended=C.resolveCombat(direct.combat,direct.player,'defend');
+ a.equal(defended.resolution.incoming,0);
+ a.equal(defended.resolution.formulaEvents.length,0);
+ a.match(defended.combat.tracking.openingResult,/첫 압박/);
+ a.equal(T.openingCue(defended.combat),null);
+ const next=C.resolveCombat(defended.combat,defended.player,'observe');
+ a.ok(next.resolution.formulaEvents.length>0);
+ const fresh=setup();
+ a.equal(step(fresh.s,fresh.id,'direct').minutes-fresh.s.minutes,T.policy.searchMinutes+T.policy.approachMinutes);
+});

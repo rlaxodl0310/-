@@ -16,7 +16,8 @@ function checkProposal(s,id,p){const f=frame(s,id);if(!p||Object.keys(p).sort().
 function local(s,id){const f=frame(s,id),cycle=quest(s,id).tracking?.cycle||0,n=Rules.hash(id+':'+cycle+':'+s.location);return{behaviour:f.allowed.behaviour[n%f.allowed.behaviour.length],focus:focusKeys[(n>>>4)%focusKeys.length]};}
 function begin(state,id,proposal,meta={source:'local',exchange:[]}){const s=clone(state),q=quest(s,id);eligible(s,q);if(!needsSignal(s,id))return s;if(Rules.fatigue(s.player).exhausted)fail('탈진 상태에서는 추적을 시작할 수 없습니다.');checkProposal(s,id,proposal);const old=q.tracking;advance(s,q,policy.searchMinutes,1);q.tracking={version:1,cycle:(old?.cycle||0)+1,location:s.location,species:q.species,phase:'trail',behaviour:proposal.behaviour,focus:proposal.focus,attention:0,observations:0,observedClues:[],confidence:0,startedAt:s.minutes,at:s.minutes,source:meta.source,exchange:clone(meta.exchange||[]),history:clone(old?.history||[]),survivor:clone(old?.survivor||null),battleId:old?.battleId||null};if(s.combat?.status!=='playing')s.combat=null;s.scene='exploration';record(q,s,'trail','주변 흔적을 대조했다. 아직 정확한 위치와 수는 확인하지 못했다.');return s;}
 const fieldActions=Object.freeze({
- observe:{label:'흔적 더 관찰',minutes:policy.observeMinutes,effort:1},
+ direct:{label:'바로 교전',minutes:policy.approachMinutes,effort:2},
+ observe:{label:'단서 조사 · 첫 대응 확인',minutes:policy.observeMinutes,effort:1},
  approach:{label:'조심스럽게 접근',minutes:policy.approachMinutes,effort:2},
  circle:{label:'엄폐 따라 우회',minutes:policy.circleMinutes,effort:1},
  withdraw:{label:'물러나 거리 확보',minutes:policy.withdrawMinutes,effort:0},
@@ -26,6 +27,7 @@ function decisionReason(s,q,decision){
  const t=q.tracking,action=fieldActions[decision];
  if(decision!=='withdraw'&&Rules.fatigue(s.player).exhausted)return '탈진 상태에서는 추적을 계속할 수 없습니다.';
  if(s.minutes+action.minutes>q.deadline)return '이 행동을 수행하면 의뢰 기한을 넘깁니다.';
+ if(decision==='direct'&&t.observations>0)return '이미 살핀 단서를 활용해 접근할 수 있습니다.';
  if(decision==='observe'){
   if(t.observations>=policy.maxObservations)return '관찰은 이 상황에서 두 번까지 가능합니다. 접근하거나 철수하세요.';
   if(!clues(s,q.id).some(c=>!(t.observedClues||[]).includes(c.id)))return '현재 더 살필 단서가 없습니다.';
@@ -42,7 +44,34 @@ function options(s,id){
  return Object.entries(fieldActions).filter(([decision])=>!decisionReason(s,q,decision))
   .map(([decision,action])=>({decision,...action}));
 }
-function opening(state,quest){
+const openingPatterns=Object.freeze({
+ watch:{response:'defend',cue:'앞발을 고정하고 몸을 낮춘다.',hint:'방어로 첫 압박을 끊을 수 있다.'},
+ pack:{response:'move',cue:'무리가 좌우로 벌어지기 시작한다.',hint:'이동으로 포위가 닫히기 전에 빠져나갈 수 있다.'},
+ ambush:{response:'defend',cue:'가까운 엄폐물 쪽에서 짧게 기척이 끊긴다.',hint:'방어로 기습에 대비할 수 있다.'},
+ forage:{response:'defend',cue:'먹이에서 고개를 들고 체중을 앞으로 싣는다.',hint:'방어로 첫 압박을 끊을 수 있다.'},
+ mobile:{response:'move',cue:'대상이 낮게 움직이며 접근 방향을 바꾼다.',hint:'이동으로 첫 접근 경로에서 벗어날 수 있다.'},
+});
+function briefing(state,q){
+ const t=q.tracking;
+ if(!t||expired(state,t)||!['trail','sighted'].includes(t.phase)||q.destination!==state.location)return null;
+ return t.observations>0||Catalog.researchStatus(state,q.species)?.submitted
+  ? openingPatterns[t.behaviour]?.hint||null : null;
+}
+function openingCue(combat){
+ const plan=combat.tracking?.opening?.pattern;
+ if(combat.round!==0||!plan||!Object.hasOwn(openingPatterns,plan))return null;
+ return openingPatterns[plan];
+}
+function openingResponse(combat,intent){
+ const pattern=openingCue(combat);
+ if(!pattern||pattern.response!==intent)return null;
+ const result=intent==='defend'
+  ? '첫 압박에 미리 대비해 적의 공격을 끊었다.'
+  : '접근 경로에서 벗어나 적의 첫 공격을 피했다.';
+ combat.tracking.openingResult=result;
+ return result;
+}
+function opening(state,quest,decision){
  const t=quest.tracking;
  const side=!!t.flanked;
  const remembered=t.survivor?.tracking?.memory;
@@ -51,7 +80,8 @@ function opening(state,quest){
   event.location===state.location&&event.species===quest.species&&state.minutes-event.at<24*60);
  const attention=Math.min(100,Math.max(0,t.attention+(watched?15:0)-(secured?10:0)));
  const prepared=side&&!watched;
- const distance=prepared?2:t.behaviour==='ambush'&&attention>=25?1:
+ const informed=!!briefing(state,quest);
+ const distance=decision==='direct'?1:prepared?2:t.behaviour==='ambush'&&attention>=25?1:
   t.confidence>=100?1:attention>=35?3:2;
  const scouts=(state.companions?.agreements||[]).filter(a=>a.questId===quest.id&&a.cycle===t.cycle&&
   a.status==='used'&&a.location===state.location).map(a=>a.actorId);
@@ -60,7 +90,8 @@ function opening(state,quest){
   return state.party?.includes(id)&&state.present?.includes(id)&&profile?.hp>0&&profile.fatigue<100&&
    !state.actionWorld?.actors?.[id]?.incapacitated;
  });
- return {side:side?'side':'front',distance,attention,detected:!prepared||attention>=35,allies};
+ return {side:side?'side':'front',distance,attention,detected:!prepared||attention>=35,allies,
+  ...(!t.survivor?{pattern:t.behaviour,informed,decision}:{})};
 }
 function step(state,id,decision,{createCombat,clueId}={}){const s=clone(state),q=quest(s,id);eligible(s,q);const t=q.tracking;if(!t||!['trail','sighted'].includes(t.phase))fail('새 추적 상황부터 확인해 주세요.');if(t.location!==s.location||expired(s,t))fail('오래된 흔적입니다. 새 상황을 확인해 주세요.');const reason=decisionReason(s,q,decision);if(reason)fail(reason);
  if(clueId!==undefined&&decision!=='observe')fail('단서 지정은 관찰에서만 가능합니다.');
@@ -69,9 +100,9 @@ function step(state,id,decision,{createCombat,clueId}={}){const s=clone(state),q
  if(decision==='observe'){const seen=t.observedClues||[],cues=clues(s,id),cue=clueId!==undefined?cues.find(c=>c.id===clueId):cues.find(c=>c.focus===t.focus&&!seen.includes(c.id))||cues.find(c=>!seen.includes(c.id));if(!cue||seen.includes(cue.id))fail('이미 살폈거나 현재 없는 단서입니다.');t.observedClues=[...seen,cue.id];t.focus=cue.focus;advance(s,q,policy.observeMinutes,1);t.observations++;t.confidence=Math.min(100,t.confidence+50);t.attention+=t.behaviour==='ambush'?25:t.behaviour==='pack'?20:10;t.phase='sighted';record(q,s,'observed',cue.label+'을 대조했다. 대상의 움직임과 접근 방향을 확인했다. 관찰하는 동안 시간과 피로가 늘었고 상대도 주변을 경계한다.');return s;}
  if(typeof createCombat!=='function')fail('실제 전투 실행기가 필요합니다.');advance(s,q,policy.approachMinutes,2);const fatigue=s.player.fatigue||0,agility=Rules.stat?Rules.stat(s.player,'agility'):s.player.stats?.agility||0;
  // Persisted cycle seed prevents reopening the UI to reroll the same trail.
- const entry=opening(s,q);
+ const entry=opening(s,q,decision);
  const roll=Rules.hash(q.id+':'+t.cycle+':approach')%100,threshold=Math.min(85,35+t.confidence*.45+(!entry.detected?15:0)+(entry.allies.length?5:0)-(entry.attention-t.attention)+Math.min(10,Number.isFinite(agility)?agility:0)-fatigue*.15);
- if(t.phase==='trail'&&roll>=threshold){t.phase='sighted';t.attention+=35;record(q,s,'alerted',t.behaviour==='mobile'?'대상이 거리를 벌렸다. 재접근하기 전에 위치를 다시 확인해야 한다.':'접근 기척에 상대가 경계했다. 당장 타격할 거리는 아니며 다음 행동을 골라야 한다.');return s;}
+ if(decision!=='direct'&&t.phase==='trail'&&roll>=threshold){t.phase='sighted';t.attention+=35;record(q,s,'alerted',t.behaviour==='mobile'?'대상이 거리를 벌렸다. 재접근하기 전에 위치를 다시 확인해야 한다.':'접근 기척에 상대가 경계했다. 당장 타격할 거리는 아니며 다음 행동을 골라야 한다.');return s;}
  const combat=t.survivor?{...clone(t.survivor),status:'playing'}:createCombat(Array(t.behaviour==='pack'?Math.min(3,q.target-q.progress):1).fill(q.species),'chat',q.title);combat.adventureQuestId=q.id;
  const memory=t.survivor?.tracking?.memory;
  combat.tracking={questId:q.id,cycle:t.cycle,behaviour:t.behaviour,attention:entry.attention,
@@ -103,6 +134,7 @@ function enemyWithdrawal(previous,battle,location){
 }
 function observe(previous,next){const battle=next.combat,old=previous.combat;if(!battle?.tracking||old?.id!==battle.id||old.status!=='playing'||battle.status==='playing')return next;const s=clone(next),q=s.adventure?.quests.find(q=>q.id===battle.tracking.questId),t=q?.tracking;if(!t||t.battleId!==battle.id||t.phase!=='engaged')return next;t.phase=battle.status==='won'?'aftermath':'withdrawn';t.survivor=battle.status==='won'?null:clone(battle);
  if(t.survivor)t.survivor.tracking.memory??={approach:battle.tracking.opening?.side||'front'};
+ if(battle.tracking.openingResult)t.openingResult=battle.tracking.openingResult;
  record(q,s,'battle-'+battle.status,battle.tracking.enemyWithdrew?'부상당한 적이 이탈했다. 생존 개체를 다시 추적할 수 있다.':battle.status==='won'?'공방이 끝났다. 부상·피로·남은 전리품을 확인하고 계속 사냥할지 귀환할지 결정할 수 있다.':'전투를 끝내지 못했다. 살아남은 대상의 HP와 전투 기록을 유지한다.');return s;}
 function validate(t,q){if(!t)return;if(t.version!==1||!Number.isSafeInteger(t.cycle)||t.cycle<1||t.location!==q.destination||t.species!==q.species||!['trail','sighted','engaged','aftermath','withdrawn'].includes(t.phase)||!profile(q.species).behaviours.includes(t.behaviour)||!focusKeys.includes(t.focus)||!Number.isFinite(t.at)||t.at<0||!Number.isInteger(t.observations)||t.observations<0||t.observations>2||!Number.isFinite(t.confidence)||t.confidence<0||t.confidence>100||!Number.isFinite(t.attention)||t.attention<0||t.attention>100||!['ai','local'].includes(t.source)||!Array.isArray(t.history)||t.history.length>12)fail('추적 상태 기록이 잘못되었습니다.');if(t.observedClues!==undefined&&(!Array.isArray(t.observedClues)||t.observedClues.length>2||new Set(t.observedClues).size!==t.observedClues.length||t.observedClues.some(id=>!['ground','motion','range'].includes(id))))fail('관찰 단서 기록이 잘못되었습니다.');if(t.flanked!==undefined&&typeof t.flanked!=='boolean')fail('우회 관찰 기록이 잘못되었습니다.');if(t.survivor&&(t.survivor.id!==t.battleId||t.survivor.adventureQuestId!==q.id||!['escaped','lost','withdrawn'].includes(t.survivor.status)||t.survivor.enemies.some(e=>e.kind!==q.species||!Number.isFinite(e.hp)||e.hp<0||e.hp>e.max)))fail('생존 개체 전투 기록이 잘못되었습니다.');}
 function encounter(q){const t=q.tracking;if(!t)return null;const count=t.survivor?t.survivor.enemies.filter(e=>e.hp>0).length:t.behaviour==='pack'?Math.min(3,q.target-q.progress):1;return{count:t.phase==='engaged'?null:t.observations>0?count:null,distance:t.phase==='sighted'?t.confidence>=100?2:3:null,attention:t.attention,side:t.flanked?'side':'front',confirmed:t.observations>0};}
@@ -111,5 +143,5 @@ function intent(text){if(typeof text!=='string'||!text.trim()||text.length>300||
 function active(s){if(s.era!=='fantasy'||s.combat?.status==='playing')return null;const qs=(s.adventure?.quests||[]).filter(q=>q.type==='hunt'&&q.status==='accepted'&&q.destination===s.location&&['trail','sighted'].includes(q.tracking?.phase));return qs.length===1?qs[0]:null;}
 function guardScene(s,r){const qs=(s.adventure?.quests||[]).filter(q=>q.type==='hunt'&&q.status==='accepted'&&q.destination===s.location&&['trail','sighted'].includes(q.tracking?.phase));if(!qs.length||s.combat?.status==='playing')return;if(r.combat?.importance&&r.combat.importance!=='none'||r.scene==='combat')fail('추적 중 대치는 실제 접근 행동으로 시작하세요. 중요한 전투 전환은 실제 조우 뒤 판단합니다.');if((r.monsterAppearances||[]).some(m=>!qs.some(q=>q.species===m.id&&!expired(s,q.tracking)&&q.tracking.observations>0)))fail('아직 확인하지 않은 개체를 추적 장면에 추가할 수 없습니다.');}
 function context(s,id){const q=quest(s,id),t=q.tracking;if(s.location!==q.destination||!t)return null;return{lastIntent:t.lastIntent||null,encounter:expired(s,t)?null:encounter(q),lastSeen:expired(s,t)?encounter(q):null,stale:expired(s,t),clues:clues(s,id),phase:t.phase,behaviour:t.phase==='trail'?null:t.behaviour,observations:t.observations,attention:t.attention,confidence:t.confidence,at:t.at,event:t.lastEvent,source:t.source,rule:'lastSeen은 만료된 과거 관찰이다. 현재 위치·수·거리로 사용하지 않는다. 현재 확인된 흔적과 판정만 묘사한다. 숨겨진 생태·새 약점·개체 수·처치·보상·귀환·회복을 추가하지 않는다.'};}
-return{expired,guardScene,encounter,clues,options,intent,active,policy,profile,frame,checkProposal,local,begin,step,enemyWithdrawal,observe,validate,context,needsSignal};
+return{briefing,openingCue,openingResponse,expired,guardScene,encounter,clues,options,intent,active,policy,profile,frame,checkProposal,local,begin,step,enemyWithdrawal,observe,validate,context,needsSignal};
 });
