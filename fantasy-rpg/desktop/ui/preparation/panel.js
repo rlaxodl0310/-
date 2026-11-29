@@ -2,6 +2,16 @@
 const locked=v.quest.status!=='accepted'||!!v.blocked;
 if(v.quest.status==='open'&&state.location===v.quest.issuerLocation)
  button('의뢰 수락',()=>run({type:'accept',questId:v.quest.id}),quick,!!v.blocked);
+if(v.quest.status==='accepted'){
+ n('h3','현장으로',quick);
+ const foot=v.routes.filter(route=>route.mode==='foot');
+ for(const route of foot){
+  button((route.id==='fast'?'빠른 경로':'안전 경로')+' 출발 · '+route.minutes+'분 예상',
+   ()=>run({type:'journeyStart',destination:v.quest.destination,mode:route.id}),quick,locked);
+ }
+ if(v.routes.some(route=>route.mode==='onsite'))
+  button('현장 열기',()=>onSite(v.quest.id),quick,locked);
+}
 if(v.quest.status==='accepted'&&!v.blocked){
  n('h3','장비와 물자',quick);
  for(const shop of Commerce.shops(state).filter(s=>['general_store','equipment_shop'].includes(s.type))){
@@ -18,16 +28,6 @@ if(v.quest.status==='accepted'&&!v.blocked){
   const worn=gear.inventory.find(other=>other.id===gear.equipped[item.slot]);
   button(item.name+' 장착'+(worn?' · '+worn.name+' 교체':''),()=>run({type:'equip',itemId:item.id}),quick);
  }
- if(!quick.querySelector('button'))n('p','지금 바로 구매하거나 장착할 물품이 없습니다.',quick);
-}
-if(v.quest.status==='accepted'){
- n('h3','현장으로',quick);
- const foot=v.routes.filter(route=>route.mode==='foot');
- for(const route of foot){
-  button((route.id==='fast'?'빠른 경로':'안전 경로')+' 출발 · '+route.minutes+'분 예상',
-   ()=>run({type:'journeyStart',destination:v.quest.destination,mode:route.id}),quick,locked);
- }
- if(v.routes.some(route=>route.mode==='onsite'))
-  button('현장 열기',()=>onSite(v.quest.id),quick,locked);
+
 }
 const grid=n('div','');grid.className='preparation-grid';const party=n('section','',grid);n('h3','실제 동행 상태',party);for(const p of v.members){n('h4',person(p.id),party);n('p','HP '+(p.hp===null?'미확인':p.hp+'/'+(p.max??'미확인'))+' · MP '+(p.mana===null?'미확인':p.mana+'/'+(p.maxMana??'미확인'))+' · 피로 '+(p.fatigue===null?'미확인':p.fatigue+'/100'),party);if(p.weapon)n('p','기록된 무기 내구 '+(p.weapon.current??'미확인')+'/'+(p.weapon.max??'미확인'),party);}const supply=n('section','',grid);n('h3','물자·장비',supply);n('p','빵 '+v.supplies.bread+' · HP 포션 '+v.supplies.hp+' · MP 포션 '+v.supplies.mana,supply);n('p','2시간 야영1회 예정 빵 '+v.campFood+'개 · 야영 계획용이며 출발 필수 물자가 아닙니다.',supply);for(const i of v.gear)n('p',i.name+' 내구 '+i.current+'/'+i.max+(i.special?' · 전문 수리 확인':''),supply);if(!v.gear.length)n('p','기록상 손상된 플레이어 장비 없음',supply);for(const e of v.essences)n('p',e.name+' · 소멸까지 '+e.remaining+'분',supply);if(!v.essences.length)n('p','소지·보관 중 소멸 기한이 있는 정수 없음',supply);n('h3','경로와 교통편');if(!v.routes.length)n('p','현재 연결된 이동 견적 없음');for(const route of v.routes){const card=n('section','');card.className='preparation-route';n('h4',({fast:'빠른 보행 경로',safe:'위험을 줄이는 보행 경로',scheduled:'정기 교통편 연결',contract:'전용 의뢰 수행',onsite:'현재 현장'})[route.id],card);n('p',(route.minutes===null?'소요 시간은 수행 화면에서 확인':route.minutes+'분 예상')+' · '+(route.fare===null?'비용 별도 확인':GameEconomy.format(route.fare)),card);n('p',route.note,card);if(route.fare>v.wallet)n('p','현재 소지금보다 운임이 높습니다.',card);const details=n('details','',card);n('summary','구간 확인',details);for(const l of route.legs)n('p',(labels[l.mode]||l.mode)+' · '+where(l.from)+' → '+where(l.to)+' · '+l.minutes+'분'+(l.wait?' + 대기'+l.wait+'분':'')+(l.fare?' · '+GameEconomy.format(l.fare):''),details);button(route.mode==='contract'?'전용 수행 화면 확인':route.mode==='onsite'?'현재 의뢰 수행 확인':'이동 준비 화면 확인',()=>{if(route.panel)onPerform(route.panel);else if(route.mode==='onsite')onBoard();else if(route.mode==='scheduled'){const terminal=route.legs.find(l=>l.serviceId)?.from;if(terminal!==state.location&&JourneyHost.candidates(state).some(p=>p.id===terminal))onJourney(terminal);else onPanel('passage');}else onJourney(v.quest.destination);},card,v.quest.status!=='accepted'||!!v.blocked);}n('h3','먼저 확인할 사항');for(const c of v.concerns){const p=n('p',text(c.text));p.className=c.severity==='warning'?'preparation-warning':'';}if(!v.concerns.length)n('p','등록 자료에서 추가 확인 항목을 찾지 못했습니다. 안전·승리를 보장하는 판정은 아닙니다.');button('탱탱·ChatGPT 준비 조언',()=>run({type:'prepReview',questId:v.quest.id}));if(v.review){n('p',(v.review.source==='ai'?'탱탱 ↔ ChatGPT':'탱탱 · 로컬 조언')+(v.review.stale?' · 상태가 바뀐 이전 조언, 다시 확인하세요.':' · 현재 자료 기준'));if(!v.review.stale)for(const id of v.review.priorities){const c=v.concerns.find(c=>c.id===id);if(c)n('p','• '+text(c.text));}}const tools=n('div','');tools.className='preparation-tools';if(v.shops.length)button('상점에서 물자 확인',()=>onPanel('shop'),tools,!!v.blocked);if(v.services.length||v.home)button('휴식·수리 확인',()=>onPanel('services'),tools,!!v.blocked);button('의뢰 게시판으로',onBoard,tools);n('p','준비 확인과 조언은 시간·돈·물자를 소비하지 않습니다. 표시된 구매 가격과 출발 경로를 확인하고 선택하세요.');}r.PreparationUI={render};})(globalThis);
