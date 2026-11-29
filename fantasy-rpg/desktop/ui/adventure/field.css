@@ -10,10 +10,30 @@
 }
 .hunt-details [role=status]{color:#f4e7c8}
 
-.hunt-field>header{
+.hunt-scroll>header{
  display:grid;height:auto;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 12px;
 }
-.hunt-field>header>h2,.hunt-field>header>.hunt-steps{grid-column:1/-1;margin:0}
-.hunt-field>header>button{float:none;justify-self:end}
+.hunt-scroll>header>h2,.hunt-scroll>header>.hunt-steps{grid-column:1/-1;margin:0}
+.hunt-scroll>header>button{float:none;justify-self:end}
 .hunt-details [role=status]:not(:empty){animation:none}
 .hunt-controls:empty{display:none}
+
+.hunt-field[open]{display:flex;flex-direction:column;overflow:hidden}
+.hunt-scroll{min-height:0;overflow:auto;overscroll-behavior:contain}
+.hunt-field .hunt-controls{
+ flex:0 0 auto;gap:8px;margin:0;padding:12px clamp(12px,3vw,28px);
+ border-top:1px solid #647b6c;background:#172822;
+ max-height:35dvh;overflow:auto;
+}
+.hunt-controls .hunt-main-action{border-color:#c2ab76;background:#384d38}
+.hunt-controls button{padding:8px 12px}
+.hunt-controls button[hidden]{display:none}
+@media(max-width:650px){
+ .hunt-field .hunt-controls{gap:6px;padding:8px}
+ .hunt-controls button{font-size:12px;padding:7px 8px}
+}
+@media(max-width:650px){
+ .hunt-field .hunt-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .hunt-field .hunt-controls:empty{display:none}
+ .hunt-controls button{min-width:0;overflow-wrap:anywhere}
+}
