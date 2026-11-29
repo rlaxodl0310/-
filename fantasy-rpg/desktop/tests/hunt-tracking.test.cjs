@@ -74,6 +74,11 @@ test('opening consumes approach direction, performed scouting and survivor memor
  a.equal(flank.combat.distance,2);
  a.equal(flank.combat.tracking.opening.side,'side');
  a.deepEqual(flank.combat.tracking.opening.allies,['ally-a']);
+ const firstStrike=C.resolveCombat(flank.combat,flank.player,'attack');
+ a.match(firstStrike.combat.tracking.openingResult,/정찰한 동료/);
+ a.equal(firstStrike.combat.distance,1);
+ a.equal(firstStrike.resolution.incoming,0);
+ a.equal(T.openingScout(firstStrike.combat),null);
  const battle=new Battle({monsters:[q.species],allies:[{id:'ally-a',name:'동료'}]});
  battle.applyOpening(flank.combat.tracking.opening);
  a.equal(battle.units.find(u=>u.team==='enemy').y,battle.units[0].y-2);

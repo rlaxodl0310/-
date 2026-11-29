@@ -308,7 +308,7 @@ body[data-story-mode=director] .dialogue-wrap{background:linear-gradient(90deg,#
  content:"";position:absolute;width:var(--atlas-width);aspect-ratio:2;
  left:calc((100% - var(--atlas-width)/2)/2 - var(--atlas-column)*var(--atlas-width)/2);
  bottom:calc((var(--atlas-row) - 1)*var(--atlas-width)/4);
- background-image:inherit;background-size:100% 100%;background-repeat:no-repeat;
+ background-image:var(--battle-atlas-image);background-size:100% 100%;background-repeat:no-repeat;
 }
 @media(max-width:560px){
  .scene[data-chat-combat] .chat-combat-enemies{max-height:100px}
@@ -350,3 +350,24 @@ body[data-story-mode=director] .dialogue-wrap{background:linear-gradient(90deg,#
 }
 .battle-status-grid section{padding:6px 8px;border:1px solid #788b97;background:#121f29}
 .battle-status-grid h3,.battle-status-grid p{margin:2px 0}
+
+.scene[data-chat-combat] #scene-art{transition:none;background-repeat:no-repeat}
+.scene[data-chat-combat] .story-monster>img{
+ filter:var(--actor-tone) saturate(.86) brightness(.92);
+}
+.scene[data-chat-combat] .story-monster.battle-selected>img{
+ filter:var(--actor-tone) saturate(.86) brightness(.92) drop-shadow(0 0 3px #f6d693);
+}
+.scene[data-chat-combat] .chat-combat-meter,.scene[data-chat-combat] .chat-combat-center{
+ font-size:clamp(11px,1vw,14px);
+}
+.battle-opening-cue{
+ display:grid;gap:3px;max-width:30vw;
+ color:#fff0d7;text-align:left;
+}
+.battle-opening-cue strong{color:#eac384}
+.battle-opening-hint{color:#d1eddd}
+.scene[data-chat-combat] .battle-status-sheet summary{
+ min-height:28px;padding:4px 10px;border:1px solid #b8ad83;border-radius:4px;
+ background:#16252d;
+}

@@ -77,7 +77,6 @@
         combat.enemies.find((e) => e.id === target && e.hp > 0) || alive()[0];
     if (!enemy) throw Error("유효한 적이 없습니다.");
     if (player.hp <= 0) throw Error("전투 불능입니다.");
-    const openingResult = (Tracking||globalThis.HuntTracking)?.openingResponse(combat,intent);
     combat.round++;
     function hit(
       source,
@@ -233,6 +232,7 @@
     if (combat.status === "playing") {
       const actor = alive()[combat.round % alive().length],
         ranged = ["draven", "noxvern"].includes(actor.kind);
+      const openingResult = (Tracking||globalThis.HuntTracking)?.openingResponse({...combat,round:original.round},intent);
       if (openingResult) {
         resolution.enemyResponse = openingResult;
       } else if (tactical.delayEnemy) {

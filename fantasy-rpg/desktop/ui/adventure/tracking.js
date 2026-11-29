@@ -62,9 +62,18 @@ function openingCue(combat){
  if(combat.round!==0||!plan||!Object.hasOwn(openingPatterns,plan))return null;
  return openingPatterns[plan];
 }
+function openingScout(combat){
+ return openingCue(combat)?combat.tracking.opening.allies?.[0]||null:null;
+}
 function openingResponse(combat,intent){
  const pattern=openingCue(combat);
- if(!pattern||pattern.response!==intent)return null;
+ if(!pattern)return null;
+ if(intent==='attack'&&openingScout(combat)){
+  const result='정찰한 동료가 접근로를 알려줘 공격 중 적의 첫 응수를 끊었다.';
+  combat.tracking.openingResult=result;
+  return result;
+ }
+ if(pattern.response!==intent)return null;
  const result=intent==='defend'
   ? '첫 압박에 미리 대비해 적의 공격을 끊었다.'
   : '접근 경로에서 벗어나 적의 첫 공격을 피했다.';
@@ -143,5 +152,5 @@ function intent(text){if(typeof text!=='string'||!text.trim()||text.length>300||
 function active(s){if(s.era!=='fantasy'||s.combat?.status==='playing')return null;const qs=(s.adventure?.quests||[]).filter(q=>q.type==='hunt'&&q.status==='accepted'&&q.destination===s.location&&['trail','sighted'].includes(q.tracking?.phase));return qs.length===1?qs[0]:null;}
 function guardScene(s,r){const qs=(s.adventure?.quests||[]).filter(q=>q.type==='hunt'&&q.status==='accepted'&&q.destination===s.location&&['trail','sighted'].includes(q.tracking?.phase));if(!qs.length||s.combat?.status==='playing')return;if(r.combat?.importance&&r.combat.importance!=='none'||r.scene==='combat')fail('추적 중 대치는 실제 접근 행동으로 시작하세요. 중요한 전투 전환은 실제 조우 뒤 판단합니다.');if((r.monsterAppearances||[]).some(m=>!qs.some(q=>q.species===m.id&&!expired(s,q.tracking)&&q.tracking.observations>0)))fail('아직 확인하지 않은 개체를 추적 장면에 추가할 수 없습니다.');}
 function context(s,id){const q=quest(s,id),t=q.tracking;if(s.location!==q.destination||!t)return null;return{lastIntent:t.lastIntent||null,encounter:expired(s,t)?null:encounter(q),lastSeen:expired(s,t)?encounter(q):null,stale:expired(s,t),clues:clues(s,id),phase:t.phase,behaviour:t.phase==='trail'?null:t.behaviour,observations:t.observations,attention:t.attention,confidence:t.confidence,at:t.at,event:t.lastEvent,source:t.source,rule:'lastSeen은 만료된 과거 관찰이다. 현재 위치·수·거리로 사용하지 않는다. 현재 확인된 흔적과 판정만 묘사한다. 숨겨진 생태·새 약점·개체 수·처치·보상·귀환·회복을 추가하지 않는다.'};}
-return{briefing,openingCue,openingResponse,expired,guardScene,encounter,clues,options,intent,active,policy,profile,frame,checkProposal,local,begin,step,enemyWithdrawal,observe,validate,context,needsSignal};
+return{briefing,openingCue,openingScout,openingResponse,expired,guardScene,encounter,clues,options,intent,active,policy,profile,frame,checkProposal,local,begin,step,enemyWithdrawal,observe,validate,context,needsSignal};
 });

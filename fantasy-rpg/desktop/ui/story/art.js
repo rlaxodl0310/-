@@ -23,7 +23,7 @@
   }
   const stages=Object.freeze({
     'north-wild-02':{
-      src:'assets/combat/blackpine-clearing.webp',size:'cover',position:'center 71%',light:'clearing',
+      src:'assets/combat/blackpine-clearing.webp',size:'cover',position:'center 62%',light:'clearing',
       ready:{
         taei:{src:'assets/combat/blackpine-taei-ready.webp',x:251,y:30,w:500,h:1451,imageWidth:1024,imageHeight:1536},
         yeogyeong:{src:'assets/combat/blackpine-yeogyeong-ready.webp',x:278,y:18,w:460,h:1504,imageWidth:1024,imageHeight:1536},

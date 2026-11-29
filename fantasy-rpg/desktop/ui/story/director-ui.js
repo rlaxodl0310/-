@@ -138,11 +138,17 @@ function renderCombatHud(combat){
   element('span',combat.tracking.opening.side==='side'?'측면 진입':'정면 진입',center);
  const opening=HuntTracking.openingCue(combat);
  if(opening){
-  element('span',opening.cue+(combat.tracking.opening.informed?' '+opening.hint:''),center,'chat-combat-warning');
-
- }
- else if(combat.round===1&&combat.tracking?.openingResult)
-  element('span',combat.tracking.openingResult,center);
+  const cue=element('div','',center,'battle-opening-cue');
+  element('strong','적의 다음 움직임',cue);
+  element('span',opening.cue,cue);
+  if(combat.tracking.opening.informed)element('span',opening.hint,cue,'battle-opening-hint');
+  const scout=HuntTracking.openingScout(combat);
+  if(scout){
+   const name=StoryKitData.content.displayName(state,scout)||names[scout]||'동료';
+   element('span',name+' 정찰 지원 · 첫 공격 시 적의 응수 한 번 차단',cue,'battle-opening-hint');
+  }
+ }else if(combat.round===1&&combat.tracking?.openingResult)
+  element('span',combat.tracking.openingResult,center,'battle-opening-hint');
  const targets=element('div','',hud,'chat-combat-side chat-combat-enemies');
  for(const enemy of combat.enemies.filter(enemy=>enemy.hp>0||battleImpact?.target==='enemy-'+enemy.id)){
   const row=element('button','',targets,'battle-target');
@@ -197,12 +203,14 @@ function render(){if(!state||!enabled)return;StoryIllustrations.clear();let comp
   command.disabled=working;
  }
 }renderCompanionActions(button);renderObservationChoices(button);const enterStreet=streetEntry();if(enterStreet)button('마을 거리 들어가기',enterStreet);if(combat?.mode==='chat'&&combat.status==='playing')for(const sk of (state.skillBook?.skills||[]).filter(s=>s.ownerId==='taei'))button(sk.name+' 사용',()=>send(sk.name+' 사용'));if(combat?.mode==='realtime'&&combat.status==='playing')button('중요 전투 시작',launch);else button(combat?.mode==='chat'&&combat.status==='playing'?'대기':'주변의 반응을 기다린다',()=>send('잠시 기다리며 주변의 반응을 본다.'));if(combat?.mode==='chat'&&state.turns.at(-1)?.resolution&&JSON.stringify(state.panels)===JSON.stringify(state.turns.at(-1)?.panels))button('공방 다시 보기',playResolution);if(state.actionWorld?.suggestions?.length)button('행동 단서 보기',()=>{for(const old of $('choices').querySelectorAll('[data-action-hint]'))old.remove();for(const hint of state.actionWorld.suggestions){const b=button(hint.text,()=>{$('chat-input').value=hint.text;$('chat-input').focus();});b.dataset.actionHint='true';b.disabled=working;}});}
- const layer=$('story-battle-layers');layer.replaceChildren();layer.hidden=!combat;const portrait=$('scene-portrait'),player=$('scene-player'),background=$('scene-art');delete background.dataset.battleAtlas;if(!combat){SceneStage.render({background,portrait,player,location:state.location,era:state.era,state,dialogue:true,characterId:sceneActor(p)});}else{portrait.hidden=true;player.hidden=true;background.style.backgroundImage=state.era==='earth'?'url("assets/bg-subway.png")':'url("assets/combat/locations.png")';background.style.backgroundSize=state.era==='earth'?'cover':'200% 200%';const place=GameGeography.records.find(x=>x.id===state.location);const label=(place?.note||'')+(place?.location||'');const biome=/동굴|지하|광산/.test(label)?2:/유적|폐허/.test(label)?1:(place?.kind==='city'||place?.kind==='village'||/도시|마을|성문/.test(label))?3:0;background.style.backgroundPosition=(biome%2*100)+'% '+(Math.floor(biome/2)*100)+'%';layer.dataset.light=state.era==='earth'?'interior':['forest','ruins','cave','interior'][biome];
+ const layer=$('story-battle-layers');layer.replaceChildren();layer.hidden=!combat;const portrait=$('scene-portrait'),player=$('scene-player'),background=$('scene-art');delete background.dataset.battleAtlas;background.style.removeProperty('--battle-atlas-image');if(!combat){SceneStage.render({background,portrait,player,location:state.location,era:state.era,state,dialogue:true,characterId:sceneActor(p)});}else{portrait.hidden=true;player.hidden=true;background.style.backgroundImage=state.era==='earth'?'url("assets/bg-subway.png")':'url("assets/combat/locations.png")';background.style.backgroundSize=state.era==='earth'?'cover':'200% 200%';const place=GameGeography.records.find(x=>x.id===state.location);const label=(place?.note||'')+(place?.location||'');const biome=/동굴|지하|광산/.test(label)?2:/유적|폐허/.test(label)?1:(place?.kind==='city'||place?.kind==='village'||/도시|마을|성문/.test(label))?3:0;background.style.backgroundPosition=(biome%2*100)+'% '+(Math.floor(biome/2)*100)+'%';layer.dataset.light=state.era==='earth'?'interior':['forest','ruins','cave','interior'][biome];
  const stagedArt=state.era==='fantasy'&&combat.mode==='chat'?StoryBattleArt.battleStage(state.location):null;
  const art=stagedArt||(state.era==='fantasy'?ArrivalModel.art(state):null);
  if(stagedArt)layer.dataset.light=stagedArt.light;
  if(!art&&state.era==='fantasy'&&combat.mode==='chat'){
   background.dataset.battleAtlas='true';
+  background.style.setProperty('--battle-atlas-image',background.style.backgroundImage);
+  background.style.backgroundImage='none';
   background.style.setProperty('--atlas-column',biome%2);
   background.style.setProperty('--atlas-row',Math.floor(biome/2));
  }

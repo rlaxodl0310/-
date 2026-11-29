@@ -9,12 +9,13 @@ function draw(feedback=''){
  const n=(tag,text,parent=dialog)=>{const e=document.createElement(tag);e.textContent=text;parent.append(e);return e;};
  const head=n('header','');n('small','FIELD JOURNAL · '+v.label,head);const close=n('button','이야기로 돌아가기',head);close.disabled=busy;close.onclick=()=>dialog.close();n('h2',v.q.title,head);
  const steps=n('ol','',head);steps.className='hunt-steps';v.steps.forEach(([label,done])=>{const li=n('li',(done?'✓ ':'')+label,steps);li.dataset.complete=String(done);});
- const stage=n('section','');stage.className='hunt-landscape';stage.dataset.phase=v.tracking?.phase||v.stage;stage.style.backgroundPosition=(v.biome%2*100)+'% '+(Math.floor(v.biome/2)*100)+'%';const art=v.finished&&af?.atIssuer&&typeof ArrivalModel!=='undefined'
- ?ArrivalModel.art(state):v.at?GameGeography.locationArtwork(v.place?.id):null;
+ const stage=n('section','');stage.className='hunt-landscape';stage.dataset.phase=v.tracking?.phase||v.stage;stage.style.backgroundPosition=(v.biome%2*100)+'% '+(Math.floor(v.biome/2)*100)+'%';const combatStage=v.at&&typeof StoryBattleArt!=='undefined'?StoryBattleArt.battleStage(state.location):null;const art=v.finished&&af?.atIssuer&&typeof ArrivalModel!=='undefined'
+ ?ArrivalModel.art(state):v.at?combatStage||GameGeography.locationArtwork(v.place?.id):null;
+ if(combatStage)stage.dataset.light=combatStage.light;
  if(art){stage.style.backgroundImage='url("'+art.src+'")';stage.style.backgroundSize=art.size;stage.style.backgroundPosition=art.position;}
  const title=n('div','',stage);title.className='hunt-location';n('strong',v.place?.name||state.location,title);n('span','경과 '+state.minutes+'분 · 기한 '+v.remaining+'분',title);
  if(typeof StoryBattleArt!=='undefined'){
-  const layers=n('div','',stage);layers.className='hunt-actors';for(const [i,id]of ['taei',...(state.party||[]).filter(id=>state.present?.includes(id))].slice(0,3).entries())StoryBattleArt.layer(layers,id,'ally',i,'ready');
+  const layers=n('div','',stage);layers.className='hunt-actors';for(const [i,id]of ['taei',...(state.party||[]).filter(id=>state.present?.includes(id))].slice(0,3).entries())StoryBattleArt.layer(layers,id,'ally',i,'ready',combatStage);
   if(!v.stale&&!v.battle&&v.at&&v.tracking?.phase==='sighted'){for(let i=0;i<(v.encounter?.count||1);i++){const sight=crop(layers,StoryMonsterFrames[v.q.species],v.encounter?.count?'관찰로 확인한 대상':'위치와 수가 미확인인 대상의 대표 원화','hunt-monster');if(sight){sight.style.right=(8+i*15)+'%';sight.dataset.behaviour=v.tracking.behaviour;sight.dataset.range=v.encounter?.distance||3;}}}
   if(v.battle&&v.at){for(const [i,enemy]of v.battle.enemies.entries()){const sprite=crop(layers,StoryMonsterFrames[enemy.kind],CombatRoster.get(enemy.kind)?.name||enemy.kind,'hunt-monster');if(sprite){sprite.style.right=(8+i*13)+'%';sprite.dataset.defeated=String(enemy.hp<=0);}}}
  }
@@ -38,7 +39,7 @@ function draw(feedback=''){
   if(v.researchHint.reward!==null)n('p','협회 조사 보수 지급 기록 · '+GameEconomy.format(v.researchHint.reward),hint);
   if(v.researchHint.evidence)n('p','이전 관찰 · '+v.researchHint.evidence,hint);
  }
- const controls=n('div','',report);controls.className='hunt-controls';
+ const controls=n('div','',report);controls.className='hunt-controls';report.insertBefore(controls,notes);
  function button(label,action,off=false){const b=n('button',label,controls);b.disabled=busy||off;b.onclick=async()=>{if(busy)return;busy=true;const token=++revision;for(const el of dialog.querySelectorAll('button,input'))el.disabled=true;msg.textContent='행동 결과 확인 중…';try{const next=await onAction(action);if(!next)throw Error('갱신된 게임 상태를 받지 못했습니다.');if(token!==revision||!dialog.isConnected)return;state=next;busy=false;if(action.type==='journeyStart'){dialog.close();onJourney(action.destination);return;}if(state.combat?.status==='playing'){dialog.close();onCombat();return;}draw(['track','trackStep','trackIntent'].includes(action.type)?state.adventure.quests.find(q=>q.id===questId).tracking.lastEvent.text:action.type==='pickup'?'전리품을 회수했습니다. 실제 소지품과 분배 기록에 반영되었습니다.':action.type==='submit'?'증빙을 제출하고 보수·경험치를 정산했습니다.':action.type==='scout'?'5분 동안 주변 지형을 살피고 의뢰서의 보고를 대조했습니다.':'의뢰를 수락했습니다.');if(action.type==='submit')dialog.querySelector('.hunt-settlement')?.scrollIntoView({block:'nearest'});}catch(error){if(token!==revision)return;busy=false;draw(error.message);}};return b;}
  const locked=state.era!=='fantasy'||state.player.hp<=0||v.playing;
  if(v.stage==='contract')button('의뢰 수락',{type:'accept',questId},locked||state.location!==v.q.issuerLocation);
