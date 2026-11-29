@@ -9,3 +9,10 @@
 #registered-skills{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;max-width:920px;max-height:95px;overflow:auto;margin:8px auto 0;pointer-events:auto}#registered-skills:empty{display:none}#registered-skills button{font-size:12px;max-width:100%;overflow-wrap:anywhere;padding:8px 12px}
 
 #aim-part{max-width:100px;font-size:12px;padding:8px}
+
+#rt-battle-sheet{margin-top:6px;font-size:12px;pointer-events:auto}
+#rt-battle-sheet summary{cursor:pointer;color:#f3d9a4}
+#rt-battle-status{
+ white-space:pre-line;overflow:auto;max-height:24vh;
+ padding:6px 8px;background:#111d23e8;border:1px solid #7c8e96;
+}

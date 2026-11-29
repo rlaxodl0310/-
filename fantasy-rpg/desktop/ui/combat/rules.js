@@ -585,7 +585,19 @@
         "관통순서 비율→고정, 치명타 기본1.5배, 반복제어창10초/면역5초, 보호막차감순서1회형→흡수형은 미정사항의 조정가능한 구현값이다.",
     };
   }
+  const statusNames = Object.freeze({
+    root:"속박", slow:"둔화", shield:"보호막", strength:"힘 강화", silence:"침묵",
+    counter:"반격 준비", tracked:"표식", body_harden:"부분 암체", body_flex:"유연섬유",
+    edge_blade:"잎날 유지", weak:"공격 약화", defenseWeak:"방어 약화", stun:"기절",
+    airborne:"공중에 뜸", bleed:"출혈", attack:"공격 강화", defense:"방어 강화",
+    attackSpeed:"공격 속도 증가", castSpeed:"시전 속도 증가", weapon_edge:"날 강화",
+    enchant:"마력 부여", poison:"중독", burn:"화상"
+  });
+  function statusLabel(key) {
+    return typeof key==="string"&&Object.hasOwn(statusNames,key)?statusNames[key]:"기타 효과";
+  }
   return {
+    statusLabel,
     POLICY,
     fatigue:Stats.fatigue,
     normalizeActor: Stats.normalize,

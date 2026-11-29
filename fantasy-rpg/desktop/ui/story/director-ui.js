@@ -81,6 +81,7 @@ function renderCombatHud(combat){
   hud.setAttribute('aria-label','전투 상태');
   $('dialogue-content').before(hud);
  }
+ const statusWasOpen=hud.querySelector(".battle-status-sheet")?.open;
  hud.hidden=!active;
  hud.replaceChildren();
  if(!active)return;
@@ -155,6 +156,35 @@ function renderCombatHud(combat){
    row.classList.add('battle-target-impact');
    if(battleImpact.damage>0)element('span','−'+battleImpact.damage,row,'battle-impact-value');
   }
+ }
+ if(combat.status==='playing'){
+  const details=element('details','',hud,'battle-status-sheet');
+  details.open=!!statusWasOpen;
+  element('summary','전투 상태창',details);
+  const grid=element('div','',details,'battle-status-grid');
+  const saved=combat.commonState;
+  const clock=saved?(saved.time||0)+Math.max(0,(state.skillBook?.clock??0)-(saved.captureClock??0)):(combat.round||0)*3;
+  const resource=(value,max)=>Number.isFinite(value)
+   ? Math.round(value)+(Number.isFinite(max)?'/'+Math.round(max):'') : '미확인';
+  function actor(name,id,data,enemy=false){
+   const card=element('section','',grid);
+   element('h3',name,card);
+   const unit=saved?.units?.find(u=>u.id===id);
+   const mana=data?.mana??unit?.mana;
+   element('p','HP '+resource(data?.hp,data?.max)+
+    (!enemy||Number.isFinite(mana)?' · MP '+resource(mana,data?.maxMana):''),card);
+   if(Number.isFinite(data?.fatigue))element('p','피로 '+resource(data.fatigue,100),card);
+   const effects=(unit?.statuses??data?.commonStatuses??[])
+    .filter(effect=>!Number.isFinite(effect.until)||effect.until>clock)
+    .map(effect=>CombatRules.statusLabel(effect.key));
+   if(id==='taei'&&combat.guard)effects.push('방어 자세');
+   if(Number.isFinite(data?.hp)&&data.hp<=0)effects.unshift('전투 불능');
+   element('p',[...new Set(effects)].join(' · ')||
+    (id==='taei'||enemy||unit?'활성 효과 없음':'활성 효과 미확인'),card);
+  }
+  actor('김태이','taei',state.player);
+  for(const id of party)actor(StoryKitData.content.displayName(state,id)||names[id]||id,id,state.npcExpeditionProfiles?.[id]);
+  for(const enemy of combat.enemies)actor(NarrativeCombat.targetLabel(combat,enemy),'enemy-'+enemy.id,enemy,true);
  }
  const status=element('p','',hud,'battle-target-status');
  status.id='battle-target-status';

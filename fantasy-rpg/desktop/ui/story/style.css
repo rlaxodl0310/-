@@ -339,3 +339,14 @@ body[data-story-mode=director] .dialogue-wrap{background:linear-gradient(90deg,#
   right:calc(5% + (4 - var(--battle-gap,4)) * 4% + var(--offset) * 8%);
  }
 }
+
+.battle-status-sheet{
+ grid-column:1/-1;pointer-events:auto;color:#eee5d4;font-size:12px;
+}
+.battle-status-sheet summary{width:max-content;cursor:pointer;color:#f3d9a4}
+.battle-status-grid{
+ display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));
+ gap:6px;max-height:clamp(72px,17vh,154px);overflow:auto;margin-top:6px;
+}
+.battle-status-grid section{padding:6px 8px;border:1px solid #788b97;background:#121f29}
+.battle-status-grid h3,.battle-status-grid p{margin:2px 0}
