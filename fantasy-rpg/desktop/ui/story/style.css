@@ -321,3 +321,21 @@ body[data-story-mode=director] .dialogue-wrap{background:linear-gradient(90deg,#
 .scene[data-chat-combat] #story-battle-layers[data-light=clearing] .story-fighter[data-grounded]{
  --shadow-width:96%;
 }
+
+/* Reserve the title area and fit the complete battler inside the remaining stage. */
+.scene[data-chat-combat] #story-battle-layers{
+ margin-top:clamp(66px,9vh,88px);
+ container-type:size;
+}
+.scene[data-chat-combat] #story-battle-layers .story-fighter{
+ max-width:calc(var(--art-ratio,1) * 79cqh);
+}
+.scene[data-chat-combat] #story-battle-layers .story-monster{
+ right:calc(8% + (4 - var(--battle-gap,4)) * 7% + var(--offset) * 10%);
+ max-width:72cqh;
+}
+@media(max-width:560px){
+ .scene[data-chat-combat] #story-battle-layers .story-monster{
+  right:calc(5% + (4 - var(--battle-gap,4)) * 4% + var(--offset) * 8%);
+ }
+}
