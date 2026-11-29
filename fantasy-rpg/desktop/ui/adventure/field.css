@@ -11,7 +11,7 @@
 .hunt-details [role=status]{color:#f4e7c8}
 
 .hunt-field>header{
- display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 12px;
+ display:grid;height:auto;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 12px;
 }
 .hunt-field>header>h2,.hunt-field>header>.hunt-steps{grid-column:1/-1;margin:0}
 .hunt-field>header>button{float:none;justify-self:end}
